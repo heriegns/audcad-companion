@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#0f172a" />
+  <rect x="36" y="36" width="440" height="440" rx="90" fill="#1e293b" stroke="#38bdf8" stroke-width="14" />
+  <text x="256" y="220" font-family="Arial, sans-serif" font-weight="800" font-size="96" fill="#38bdf8" text-anchor="middle">AUD</text>
+  <text x="256" y="315" font-family="Arial, sans-serif" font-weight="800" font-size="88" fill="#10b981" text-anchor="middle">CAD</text>
+  <text x="256" y="395" font-family="Arial, sans-serif" font-weight="700" font-size="44" fill="#94a3b8" text-anchor="middle">1:2 PRO</text>
+</svg>

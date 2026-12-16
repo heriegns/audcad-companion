@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="AUD/CAD Pro" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <title>AUD/CAD Pro Desk</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-container">
+    <header class="app-header">
+      <div class="pair-badge">AUD / CAD</div>
+      <div class="live-rate" id="liveRateDisplay">Loading live rate...</div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <nav class="tab-bar">
+      <button type="button" class="tab-btn active" data-tab="calcTab">1:2 Risk & Lot</button>
+      <button type="button" class="tab-btn" data-tab="newsTab">News & Analysis</button>
+    </nav>
+
+    <!-- TAB 1: CALCULATOR -->
+    <main id="calcTab" class="tab-content active">
+      <section class="card">
+        <h2>1:2 Risk & Lot Calculator</h2>
+
+        <div class="direction-toggle">
+          <button type="button" id="buyBtn" class="dir-btn active buy">BUY (Long)</button>
+          <button type="button" id="sellBtn" class="dir-btn sell">SELL (Short)</button>
+        </div>
+
+        <div class="input-group">
+          <label for="balance">Account Balance (USD)</label>
+          <input type="number" id="balance" value="1000" step="any" inputmode="decimal" />
+        </div>
+
+        <div class="input-group">
+          <label for="riskPercent">Risk Per Trade (%)</label>
+          <input type="number" id="riskPercent" value="1" step="0.1" inputmode="decimal" />
+        </div>
+
+        <div class="input-row">
+          <div class="input-group">
+            <label for="entryPrice">Entry Price</label>
+            <input type="number" id="entryPrice" placeholder="0.93840" step="0.00001" inputmode="decimal" />
+          </div>
+          <div class="input-group">
+            <label for="stopLoss">Stop Loss Price</label>
+            <input type="number" id="stopLoss" placeholder="0.93540" step="0.00001" inputmode="decimal" />
+          </div>
+        </div>
+
+        <button type="button" id="calcBtn" class="primary-btn">Calculate 1:2 Setup</button>
+      </section>
+
+      <section class="card results-card" id="resultsCard" style="display: none;">
+        <h3>Trade Execution Plan (1:2 RR)</h3>
+        <div class="result-grid">
+          <div class="result-box highlight">
+            <span class="label">Recommended Lot Size</span>
+            <span class="value" id="lotSizeOut">0.00</span>
+          </div>
+          <div class="result-box">
+            <span class="label">1:2 Take Profit Price</span>
+            <span class="value tp-text" id="tpPriceOut">0.00000</span>
+          </div>
+          <div class="result-box">
+            <span class="label">Stop Loss Distance</span>
+            <span class="value" id="slPipsOut">0 pips</span>
+          </div>
+          <div class="result-box">
+            <span class="label">1:2 Target Distance</span>
+            <span class="value tp-text" id="tpPipsOut">0 pips</span>
+          </div>
+          <div class="result-box">
+            <span class="label">Max Risk ($)</span>
+            <span class="value risk-text" id="riskMoneyOut">$0.00</span>
+          </div>
+          <div class="result-box">
+            <span class="label">1:2 Target Profit ($)</span>
+            <span class="value tp-text" id="rewardMoneyOut">$0.00</span>
+          </div>
+        </div>
+        <p class="error-msg" id="errorMsg"></p>
+      </section>
+    </main>
+
+    <!-- TAB 2: LIVE NEWS & FUNDAMENTAL ANALYSIS -->
+    <main id="newsTab" class="tab-content" style="display: none;">
+      <section class="card">
+        <div class="section-top">
+          <h2>Fundamental Bias Engine</h2>
+          <button type="button" id="refreshNewsBtn" class="mini-btn">Refresh</button>
+        </div>
+
+        <div class="bias-banner" id="biasBanner">
+          <div class="bias-title" id="biasTitle">Scanning AUD & CAD News...</div>
+          <p class="bias-summary" id="biasSummary">Fetching RBA, BoC, and commodity drivers.</p>
+        </div>
+
+        <div class="score-row">
+          <div class="score-pill">
+            <span>AUD Strength</span>
+            <strong id="audScoreOut">--</strong>
+          </div>
+          <div class="score-pill">
+            <span>CAD Strength</span>
+            <strong id="cadScoreOut">--</strong>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h3>Latest AUD & CAD Headlines</h3>
+        <div id="newsFeedList" class="news-list">
+          <p class="muted-text">Loading live market headlines...</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
