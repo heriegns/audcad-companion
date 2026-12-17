@@ -1,12 +1,59 @@
 let direction = "BUY";
+let snapDirection = "BUY";
+let manualDirectionOverride = false;
 let usdToCadRate = 1.38;
 let audToCadRate = null;
+let chartLoaded = false;
 
 const buyBtn = document.getElementById("buyBtn");
 const sellBtn = document.getElementById("sellBtn");
+const snapBuyBtn = document.getElementById("snapBuyBtn");
+const snapSellBtn = document.getElementById("snapSellBtn");
 const calcBtn = document.getElementById("calcBtn");
 const liveRateDisplay = document.getElementById("liveRateDisplay");
+const balanceInput = document.getElementById("balance");
+const riskInput = document.getElementById("riskPercent");
 const entryInput = document.getElementById("entryPrice");
+const slInput = document.getElementById("stopLoss");
+const maxDailyInput = document.getElementById("maxDailyPct");
+const maxWeeklyInput = document.getElementById("maxWeeklyPct");
+
+// Load saved settings automatically
+if (localStorage.getItem("audcad_balance")) balanceInput.value = localStorage.getItem("audcad_balance");
+if (localStorage.getItem("audcad_risk")) riskInput.value = localStorage.getItem("audcad_risk");
+if (localStorage.getItem("audcad_maxDaily")) maxDailyInput.value = localStorage.getItem("audcad_maxDaily");
+if (localStorage.getItem("audcad_maxWeekly")) maxWeeklyInput.value = localStorage.getItem("audcad_maxWeekly");
+
+function saveAndRefreshRisk() {
+  localStorage.setItem("audcad_balance", balanceInput.value);
+  localStorage.setItem("audcad_risk", riskInput.value);
+  localStorage.setItem("audcad_maxDaily", maxDailyInput.value);
+  localStorage.setItem("audcad_maxWeekly", maxWeeklyInput.value);
+  updateDrawdownTracker();
+}
+
+[balanceInput, riskInput, maxDailyInput, maxWeeklyInput].forEach((el) => {
+  el.addEventListener("input", saveAndRefreshRisk);
+});
+
+// Lazy-load TradingView AUD/CAD Chart only when tab is opened
+function loadTradingViewChart() {
+  if (chartLoaded || typeof TradingView === "undefined") return;
+  chartLoaded = true;
+  new TradingView.widget({
+    autosize: true,
+    symbol: "FX:AUDCAD",
+    interval: "60",
+    timezone: "Etc/UTC",
+    theme: "dark",
+    style: "1",
+    locale: "en",
+    enable_publishing: false,
+    hide_top_toolbar: false,
+    save_image: false,
+    container_id: "tradingview_audcad"
+  });
+}
 
 // Tab Switching
 document.querySelectorAll(".tab-btn").forEach((btn) => {
@@ -16,10 +63,13 @@ document.querySelectorAll(".tab-btn").forEach((btn) => {
 
     btn.classList.add("active");
     document.getElementById(btn.dataset.tab).style.display = "block";
+
+    if (btn.dataset.tab === "chartTab") loadTradingViewChart();
+    if (btn.dataset.tab === "riskTab") updateDrawdownTracker();
   });
 });
 
-// 1. Fetch Live AUD/CAD and USD/CAD Rates
+// Fetch Live AUD/CAD and USD/CAD Rates
 async function fetchLiveRates() {
   try {
     const res = await fetch("https://api.frankfurter.dev/v1/latest?base=USD&symbols=AUD,CAD");
@@ -36,24 +86,50 @@ async function fetchLiveRates() {
   }
 }
 
-// 2. 1:2 Risk & Lot Size Calculator
-buyBtn.addEventListener("click", () => {
-  direction = "BUY";
-  buyBtn.classList.add("active");
-  sellBtn.classList.remove("active");
+function applyDirectionButtons(dir) {
+  if (dir === "BUY") {
+    snapBuyBtn.classList.add("active");
+    snapSellBtn.classList.remove("active");
+  } else {
+    snapSellBtn.classList.add("active");
+    snapBuyBtn.classList.remove("active");
+  }
+}
+
+function setMainDirection(dir) {
+  direction = dir;
+  if (dir === "BUY") {
+    buyBtn.classList.add("active");
+    sellBtn.classList.remove("active");
+  } else {
+    sellBtn.classList.add("active");
+    buyBtn.classList.remove("active");
+  }
+}
+
+buyBtn.addEventListener("click", () => setMainDirection("BUY"));
+sellBtn.addEventListener("click", () => setMainDirection("SELL"));
+
+snapBuyBtn.addEventListener("click", () => {
+  snapDirection = "BUY";
+  manualDirectionOverride = true;
+  applyDirectionButtons("BUY");
+  recomputeSrAnd12Setup();
 });
 
-sellBtn.addEventListener("click", () => {
-  direction = "SELL";
-  sellBtn.classList.add("active");
-  buyBtn.classList.remove("active");
+snapSellBtn.addEventListener("click", () => {
+  snapDirection = "SELL";
+  manualDirectionOverride = true;
+  applyDirectionButtons("SELL");
+  recomputeSrAnd12Setup();
 });
 
-calcBtn.addEventListener("click", () => {
-  const balance = parseFloat(document.getElementById("balance").value);
-  const riskPercent = parseFloat(document.getElementById("riskPercent").value);
-  const entry = parseFloat(document.getElementById("entryPrice").value);
-  const sl = parseFloat(document.getElementById("stopLoss").value);
+// 1:2 Risk & Lot Size Calculator
+function runMainCalculation() {
+  const balance = parseFloat(balanceInput.value);
+  const riskPercent = parseFloat(riskInput.value);
+  const entry = parseFloat(entryInput.value);
+  const sl = parseFloat(slInput.value);
 
   const resultsCard = document.getElementById("resultsCard");
   const errorMsg = document.getElementById("errorMsg");
@@ -91,95 +167,199 @@ calcBtn.addEventListener("click", () => {
   document.getElementById("tpPipsOut").textContent = `${tpPips.toFixed(1)} pips`;
   document.getElementById("riskMoneyOut").textContent = `$${riskMoney.toFixed(2)}`;
   document.getElementById("rewardMoneyOut").textContent = `+$${rewardMoney.toFixed(2)}`;
+}
+
+calcBtn.addEventListener("click", runMainCalculation);
+
+// Screenshot S/R + 1:2 Auto-Setup
+const chooseSnapBtn = document.getElementById("chooseSnapBtn");
+const screenshotInput = document.getElementById("screenshotInput");
+const snapPreview = document.getElementById("snapPreview");
+const ocrStatus = document.getElementById("ocrStatus");
+const snapExtractedBox = document.getElementById("snapExtractedBox");
+const snapCurrentPrice = document.getElementById("snapCurrentPrice");
+const snapResistance = document.getElementById("snapResistance");
+const snapSupport = document.getElementById("snapSupport");
+const snapSlPrice = document.getElementById("snapSlPrice");
+const snapTpPrice = document.getElementById("snapTpPrice");
+const snapBufferPips = document.getElementById("snapBufferPips");
+const srSuggestionBox = document.getElementById("srSuggestionBox");
+const srSuggestionTitle = document.getElementById("srSuggestionTitle");
+const srSuggestionReason = document.getElementById("srSuggestionReason");
+
+if (chooseSnapBtn && screenshotInput) {
+  chooseSnapBtn.addEventListener("click", () => screenshotInput.click());
+}
+
+function recomputeSrAnd12Setup() {
+  const entry = parseFloat(snapCurrentPrice.value);
+  let resLevel = parseFloat(snapResistance.value);
+  let supLevel = parseFloat(snapSupport.value);
+  const buffer = (parseFloat(snapBufferPips.value) || 5) * 0.0001;
+
+  if (!entry) return;
+
+  if (!resLevel || resLevel <= entry) resLevel = entry + 0.0030;
+  if (!supLevel || supLevel >= entry) supLevel = entry - 0.0030;
+
+  const distToResistance = resLevel - entry;
+  const distToSupport = entry - supLevel;
+
+  if (!manualDirectionOverride) {
+    snapDirection = distToResistance >= distToSupport ? "BUY" : "SELL";
+    applyDirectionButtons(snapDirection);
+  }
+
+  let sl, tp;
+  if (snapDirection === "BUY") {
+    sl = supLevel - buffer;
+    const riskDist = Math.max(entry - sl, 0.0005);
+    tp = entry + riskDist * 2;
+    srSuggestionBox.className = "sr-suggestion-box buy-bias";
+    srSuggestionTitle.textContent = "Suggested Move: BUY (Long)";
+    srSuggestionReason.textContent = `Support at ${supLevel.toFixed(5)} & Resistance at ${resLevel.toFixed(5)}. SL set ${buffer / 0.0001} pips below Support with 1:2 TP at ${tp.toFixed(5)}.`;
+  } else {
+    sl = resLevel + buffer;
+    const riskDist = Math.max(sl - entry, 0.0005);
+    tp = entry - riskDist * 2;
+    srSuggestionBox.className = "sr-suggestion-box sell-bias";
+    srSuggestionTitle.textContent = "Suggested Move: SELL (Short)";
+    srSuggestionReason.textContent = `Resistance at ${resLevel.toFixed(5)} & Support at ${supLevel.toFixed(5)}. SL set ${buffer / 0.0001} pips above Resistance with 1:2 TP at ${tp.toFixed(5)}.`;
+  }
+
+  snapSlPrice.value = sl.toFixed(5);
+  snapTpPrice.value = tp.toFixed(5);
+}
+
+[snapCurrentPrice, snapResistance, snapSupport, snapBufferPips].forEach((el) => {
+  el.addEventListener("input", recomputeSrAnd12Setup);
 });
 
-// 3. Live AUD & CAD News Search + Sentiment Analysis
-function scoreHeadline(text) {
-  const lower = text.toLowerCase();
-  const bullishWords = ["hawkish", "hike", "surge", "rally", "beats", "strong", "growth", "rises", "jump", "inflation hot", "gains"];
-  const bearishWords = ["dovish", "cut", "drop", "falls", "weak", "slump", "recession", "misses", "plunge", "slowdown", "loses"];
+screenshotInput.addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
 
-  let score = 0;
-  bullishWords.forEach((w) => { if (lower.includes(w)) score += 1; });
-  bearishWords.forEach((w) => { if (lower.includes(w)) score -= 1; });
-  return score;
-}
+  manualDirectionOverride = false;
 
-async function fetchMarketNews() {
-  const newsList = document.getElementById("newsFeedList");
-  const biasTitle = document.getElementById("biasTitle");
-  const biasSummary = document.getElementById("biasSummary");
-  const biasBanner = document.getElementById("biasBanner");
+  const reader = new FileReader();
+  reader.onload = () => {
+    snapPreview.src = reader.result;
+    snapPreview.style.display = "block";
+  };
+  reader.readAsDataURL(file);
 
-  biasTitle.textContent = "Scanning AUD & CAD News...";
-  newsList.innerHTML = `<p class="muted-text">Searching live headlines...</p>`;
+  const fallbackPrice = audToCadRate ? audToCadRate : 0.9384;
 
-  const audRss = "https://news.google.com/rss/search?q=AUD+OR+RBA+OR+%22Australian+dollar%22+when:3d&hl=en-US&gl=US&ceid=US:en";
-  const cadRss = "https://news.google.com/rss/search?q=CAD+OR+%22Bank+of+Canada%22+OR+%22Canadian+dollar%22+when:3d&hl=en-US&gl=US&ceid=US:en";
+  if (typeof Tesseract === "undefined") {
+    ocrStatus.textContent = "OCR offline. Set your Current Price, Resistance, and Support below.";
+    snapCurrentPrice.value = fallbackPrice.toFixed(5);
+    snapResistance.value = (fallbackPrice + 0.0030).toFixed(5);
+    snapSupport.value = (fallbackPrice - 0.0030).toFixed(5);
+    recomputeSrAnd12Setup();
+    snapExtractedBox.style.display = "block";
+    return;
+  }
+
+  ocrStatus.textContent = "Scanning screenshot for price levels, Support & Resistance...";
+  snapExtractedBox.style.display = "none";
 
   try {
-    const [audRes, cadRes] = await Promise.all([
-      fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(audRss)}`),
-      fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(cadRss)}`)
-    ]);
+    const { data } = await Tesseract.recognize(file, "eng");
+    const matches = data.text.match(/\b\d\.\d{4,5}\b/g) || [];
+    const nums = [...new Set(matches.map((n) => parseFloat(n)).filter((n) => !Number.isNaN(n)))].sort((a, b) => a - b);
 
-    const audData = await audRes.json();
-    const cadData = await cadRes.json();
+    if (nums.length >= 2) {
+      const low = nums[0];
+      const high = nums[nums.length - 1];
+      const mid = nums.length >= 3 ? nums[Math.floor(nums.length / 2)] : (audToCadRate || (low + high) / 2);
 
-    const audItems = (audData.items || []).slice(0, 6).map((item) => ({ ...item, currency: "AUD" }));
-    const cadItems = (cadData.items || []).slice(0, 6).map((item) => ({ ...item, currency: "CAD" }));
-
-    let audScore = 0;
-    let cadScore = 0;
-
-    audItems.forEach((item) => { audScore += scoreHeadline(item.title); });
-    cadItems.forEach((item) => { cadScore += scoreHeadline(item.title); });
-
-    document.getElementById("audScoreOut").textContent = audScore >= 0 ? `+${audScore}` : `${audScore}`;
-    document.getElementById("cadScoreOut").textContent = cadScore >= 0 ? `+${cadScore}` : `${cadScore}`;
-
-    const netBias = audScore - cadScore;
-    biasBanner.className = "bias-banner";
-
-    if (netBias > 0) {
-      biasBanner.classList.add("bullish");
-      biasTitle.textContent = "Bias: BULLISH AUD/CAD (Look for 1:2 Buys)";
-      biasSummary.textContent = "Recent RBA/Australian headlines lean stronger relative to Canadian dollar drivers.";
-    } else if (netBias < 0) {
-      biasBanner.classList.add("bearish");
-      biasTitle.textContent = "Bias: BEARISH AUD/CAD (Look for 1:2 Sells)";
-      biasSummary.textContent = "Recent CAD/BoC headlines lean stronger relative to Australian dollar drivers.";
+      snapSupport.value = low.toFixed(5);
+      snapResistance.value = high.toFixed(5);
+      snapCurrentPrice.value = Number(mid).toFixed(5);
+      ocrStatus.textContent = `Detected ${nums.length} price levels. Mapped Support & Resistance automatically.`;
+    } else if (nums.length === 1) {
+      snapCurrentPrice.value = nums[0].toFixed(5);
+      snapResistance.value = (nums[0] + 0.0030).toFixed(5);
+      snapSupport.value = (nums[0] - 0.0030).toFixed(5);
+      ocrStatus.textContent = "Detected 1 price level. Check or adjust Support & Resistance below.";
     } else {
-      biasTitle.textContent = "Bias: NEUTRAL / RANGING";
-      biasSummary.textContent = "AUD and CAD news sentiment are balanced. Wait for technical structure confirmation.";
+      snapCurrentPrice.value = fallbackPrice.toFixed(5);
+      snapResistance.value = (fallbackPrice + 0.0030).toFixed(5);
+      snapSupport.value = (fallbackPrice - 0.0030).toFixed(5);
+      ocrStatus.textContent = "Could not read clear decimals. Type or adjust prices below.";
     }
 
-    const combined = [...audItems, ...cadItems].sort((a, b) => new Date(b.pubDate) - new Date(a.pubDate));
-
-    if (combined.length === 0) {
-      newsList.innerHTML = `<p class="muted-text">No recent headlines returned. Try refreshing in a moment.</p>`;
-      return;
-    }
-
-    newsList.innerHTML = combined
-      .map(
-        (item) => `
-        <a href="${item.link}" target="_blank" rel="noopener noreferrer" class="news-item">
-          <span class="news-tag ${item.currency.toLowerCase()}">${item.currency} NEWS</span>
-          <div class="news-headline">${item.title}</div>
-          <div class="news-meta">${new Date(item.pubDate).toLocaleString()}</div>
-        </a>
-      `
-      )
-      .join("");
+    recomputeSrAnd12Setup();
+    snapExtractedBox.style.display = "block";
   } catch (err) {
-    biasTitle.textContent = "News Feed Temporarily Unavailable";
-    biasSummary.textContent = "Check your internet connection and tap Refresh.";
-    newsList.innerHTML = `<p class="muted-text">Could not reach live news feed.</p>`;
+    snapCurrentPrice.value = fallbackPrice.toFixed(5);
+    snapResistance.value = (fallbackPrice + 0.0030).toFixed(5);
+    snapSupport.value = (fallbackPrice - 0.0030).toFixed(5);
+    recomputeSrAnd12Setup();
+    ocrStatus.textContent = "Scan failed. Adjust prices manually below.";
+    snapExtractedBox.style.display = "block";
   }
+});
+
+document.getElementById("applySnapBtn").addEventListener("click", () => {
+  const price = parseFloat(snapCurrentPrice.value);
+  const sl = parseFloat(snapSlPrice.value);
+  if (!price || !sl) return;
+
+  setMainDirection(snapDirection);
+  entryInput.value = price.toFixed(5);
+  slInput.value = sl.toFixed(5);
+
+  document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+  document.querySelectorAll(".tab-content").forEach((c) => (c.style.display = "none"));
+  document.querySelector('.tab-btn[data-tab="calcTab"]').classList.add("active");
+  document.getElementById("calcTab").style.display = "block";
+
+  runMainCalculation();
+});
+
+// Drawdown & Risk-of-Ruin Tracker
+function updateDrawdownTracker() {
+  const balance = parseFloat(balanceInput.value) || 0;
+  const riskPct = parseFloat(riskInput.value) || 1;
+  const dailyPct = parseFloat(maxDailyInput.value) || 3;
+  const weeklyPct = parseFloat(maxWeeklyInput.value) || 6;
+
+  document.getElementById("plannerSummary").textContent =
+    `Rule preview only (no trades placed). Based on $${balance.toLocaleString()} balance and ${riskPct}% risk per trade.`;
+
+  const dailyUsd = balance * (dailyPct / 100);
+  const weeklyUsd = balance * (weeklyPct / 100);
+  const dailyTrades = riskPct > 0 ? Math.floor(dailyPct / riskPct) : 0;
+  const weeklyTrades = riskPct > 0 ? Math.floor(weeklyPct / riskPct) : 0;
+
+  document.getElementById("dailyLossUsd").textContent = `$${dailyUsd.toFixed(2)} cap`;
+  document.getElementById("dailyLossCount").textContent = `${dailyTrades} trade${dailyTrades === 1 ? "" : "s"}`;
+  document.getElementById("weeklyLossUsd").textContent = `$${weeklyUsd.toFixed(2)} cap`;
+  document.getElementById("weeklyLossCount").textContent = `${weeklyTrades} trade${weeklyTrades === 1 ? "" : "s"}`;
+
+  const streaks = [1, 3, 5, 10];
+  const streakContainer = document.getElementById("streakTable");
+  streakContainer.innerHTML = streaks
+    .map((n) => {
+      const remaining = balance * Math.pow(1 - riskPct / 100, n);
+      const drawdownPct = balance > 0 ? ((balance - remaining) / balance) * 100 : 0;
+      const recoveryPct = remaining > 0 ? ((balance - remaining) / remaining) * 100 : 0;
+      return `
+        <div class="streak-item">
+          <div class="streak-top">
+            <span class="losses">If ${n} losing trade${n === 1 ? "" : "s"} in a row</span>
+            <span class="rem">Balance left: $${remaining.toFixed(2)}</span>
+          </div>
+          <div class="streak-sub">
+            <span>Drop: -${drawdownPct.toFixed(1)}%</span>
+            <span class="rec">Need +${recoveryPct.toFixed(1)}% gain to recover</span>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
 }
 
-document.getElementById("refreshNewsBtn").addEventListener("click", fetchMarketNews);
-
 fetchLiveRates();
-fetchMarketNews();
+updateDrawdownTracker();

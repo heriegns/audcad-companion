@@ -22,9 +22,11 @@
     </header>
 
     <!-- Navigation Tabs -->
-    <nav class="tab-bar">
-      <button type="button" class="tab-btn active" data-tab="calcTab">1:2 Risk & Lot</button>
-      <button type="button" class="tab-btn" data-tab="newsTab">News & Analysis</button>
+    <nav class="tab-bar tab-bar-4">
+      <button type="button" class="tab-btn active" data-tab="calcTab">1:2 Calc</button>
+      <button type="button" class="tab-btn" data-tab="snapTab">Snap Setup</button>
+      <button type="button" class="tab-btn" data-tab="chartTab">Live Chart</button>
+      <button type="button" class="tab-btn" data-tab="riskTab">Risk Guard</button>
     </nav>
 
     <!-- TAB 1: CALCULATOR -->
@@ -93,40 +95,134 @@
       </section>
     </main>
 
-    <!-- TAB 2: LIVE NEWS & FUNDAMENTAL ANALYSIS -->
-    <main id="newsTab" class="tab-content" style="display: none;">
+    <!-- TAB 2: SCREENSHOT S/R + 1:2 AUTO-SETUP -->
+    <main id="snapTab" class="tab-content" style="display: none;">
       <section class="card">
-        <div class="section-top">
-          <h2>Fundamental Bias Engine</h2>
-          <button type="button" id="refreshNewsBtn" class="mini-btn">Refresh</button>
+        <h2>Screenshot S/R & 1:2 Setup</h2>
+        <p class="muted-text" style="margin-bottom: 12px;">
+          Upload a chart screenshot to detect price levels, map Support & Resistance, get a BUY/SELL suggestion, and set a 1:2 SL & TP.
+        </p>
+
+        <div class="input-group">
+          <label for="snapBufferPips">S/R Stop Buffer (Pips)</label>
+          <input type="number" id="snapBufferPips" value="5" step="1" inputmode="decimal" />
         </div>
 
-        <div class="bias-banner" id="biasBanner">
-          <div class="bias-title" id="biasTitle">Scanning AUD & CAD News...</div>
-          <p class="bias-summary" id="biasSummary">Fetching RBA, BoC, and commodity drivers.</p>
-        </div>
+        <label class="upload-box" for="screenshotInput">
+          <span>Tap to Choose Screenshot Image</span>
+          <input type="file" id="screenshotInput" accept="image/*" hidden />
+        </label>
 
-        <div class="score-row">
-          <div class="score-pill">
-            <span>AUD Strength</span>
-            <strong id="audScoreOut">--</strong>
+        <img id="snapPreview" class="snap-preview" alt="Screenshot preview" style="display: none;" />
+        <p class="muted-text" id="ocrStatus" style="margin-top: 10px;"></p>
+
+        <div id="snapExtractedBox" style="display: none; margin-top: 14px;">
+          <div class="sr-suggestion-box" id="srSuggestionBox">
+            <div class="sr-badge" id="srSuggestionTitle">Suggested Move: --</div>
+            <p class="sr-reason" id="srSuggestionReason"></p>
           </div>
-          <div class="score-pill">
-            <span>CAD Strength</span>
-            <strong id="cadScoreOut">--</strong>
+
+          <div class="direction-toggle">
+            <button type="button" id="snapBuyBtn" class="dir-btn active buy">BUY Setup</button>
+            <button type="button" id="snapSellBtn" class="dir-btn sell">SELL Setup</button>
+          </div>
+
+          <div class="input-group">
+            <label for="snapCurrentPrice">Current / Entry Price</label>
+            <input type="number" id="snapCurrentPrice" step="0.00001" inputmode="decimal" />
+          </div>
+
+          <div class="input-row">
+            <div class="input-group">
+              <label for="snapResistance">Resistance (High)</label>
+              <input type="number" id="snapResistance" step="0.00001" inputmode="decimal" />
+            </div>
+            <div class="input-group">
+              <label for="snapSupport">Support (Low)</label>
+              <input type="number" id="snapSupport" step="0.00001" inputmode="decimal" />
+            </div>
+          </div>
+
+          <div class="input-row">
+            <div class="input-group">
+              <label for="snapSlPrice">S/R Stop Loss</label>
+              <input type="number" id="snapSlPrice" step="0.00001" inputmode="decimal" />
+            </div>
+            <div class="input-group">
+              <label for="snapTpPrice">1:2 Take Profit</label>
+              <input type="number" id="snapTpPrice" step="0.00001" inputmode="decimal" />
+            </div>
+          </div>
+
+          <button type="button" id="applySnapBtn" class="primary-btn">Send to 1:2 Calculator</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- TAB 3: LIVE TRADINGVIEW AUD/CAD CHART -->
+    <main id="chartTab" class="tab-content" style="display: none;">
+      <section class="card chart-card">
+        <div class="section-top">
+          <h2>Live AUD/CAD Chart</h2>
+          <span class="chart-badge">Real-Time</span>
+        </div>
+        <div class="tv-chart-wrapper">
+          <div id="tradingview_audcad" class="tv-container"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- TAB 4: DRAWDOWN & RISK-OF-RUIN TRACKER -->
+    <main id="riskTab" class="tab-content" style="display: none;">
+      <section class="card">
+        <h2>Personal Loss Rules (Planner)</h2>
+        <div class="planner-note" id="plannerSummary">
+          Rule preview only (no trades placed). Based on $1,000 balance and 1% risk per trade.
+        </div>
+
+        <div class="input-row">
+          <div class="input-group">
+            <label for="maxDailyPct">Daily Stop Rule (%)</label>
+            <input type="number" id="maxDailyPct" value="3" step="0.5" inputmode="decimal" />
+          </div>
+          <div class="input-group">
+            <label for="maxWeeklyPct">Weekly Stop Rule (%)</label>
+            <input type="number" id="maxWeeklyPct" value="6" step="0.5" inputmode="decimal" />
+          </div>
+        </div>
+
+        <div class="result-grid">
+          <div class="result-box">
+            <span class="label">Max Daily Loss Cap</span>
+            <span class="value risk-text" id="dailyLossUsd">$0.00</span>
+          </div>
+          <div class="result-box">
+            <span class="label">Losing Trades = Daily Cap</span>
+            <span class="value" id="dailyLossCount">0 trades</span>
+          </div>
+          <div class="result-box">
+            <span class="label">Max Weekly Loss Cap</span>
+            <span class="value risk-text" id="weeklyLossUsd">$0.00</span>
+          </div>
+          <div class="result-box">
+            <span class="label">Losing Trades = Weekly Cap</span>
+            <span class="value" id="weeklyLossCount">0 trades</span>
           </div>
         </div>
       </section>
 
       <section class="card">
-        <h3>Latest AUD & CAD Headlines</h3>
-        <div id="newsFeedList" class="news-list">
-          <p class="muted-text">Loading live market headlines...</p>
-        </div>
+        <h3>What-If Losing Streak Simulator</h3>
+        <p class="muted-text" style="margin-bottom: 10px;">
+          Shows what your balance would be if you lost several trades in a row, and how much % gain you need to get back to your starting balance.
+        </p>
+        <div id="streakTable" class="streak-list"></div>
       </section>
     </main>
   </div>
 
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script src="https://s3.tradingview.com/tv.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

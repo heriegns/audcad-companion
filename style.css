@@ -9,7 +9,7 @@
   --border: #334155;
 }
 
-* {
+*{
   box-sizing: border-box;
   margin: 0;
   padding: 0;
@@ -202,7 +202,6 @@ input:focus {
   border-color: var(--accent);
 }
 
-/* News & Analysis Styles */
 .section-top {
   display: flex;
   justify-content: space-between;
@@ -214,97 +213,157 @@ input:focus {
   margin-bottom: 0;
 }
 
-.mini-btn {
-  padding: 6px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--bg);
-  color: var(--accent);
-  font-size: 0.8rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.bias-banner {
-  background: var(--bg);
-  padding: 14px;
-  border-radius: 12px;
-  border-left: 4px solid var(--accent);
-  margin-bottom: 12px;
-}
-
-.bias-banner.bullish { border-left-color: var(--buy); }
-.bias-banner.bearish { border-left-color: var(--sell); }
-
-.bias-title {
-  font-weight: 800;
-  font-size: 1.05rem;
-  margin-bottom: 4px;
-}
-
-.bias-summary {
-  font-size: 0.85rem;
-  color: var(--muted);
-  line-height: 1.4;
-}
-
-.score-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-
-.score-pill {
-  background: var(--bg);
-  padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  display: flex;
-  justify-content: space-between;
-  font-size: 0.85rem;
-}
-
-.news-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.news-item {
-  display: block;
-  text-decoration: none;
-  background: var(--bg);
-  padding: 12px;
-  border-radius: 12px;
-  border: 1px solid var(--border);
-  color: var(--text);
-}
-
-.news-tag {
-  display: inline-block;
-  font-size: 0.7rem;
-  font-weight: 800;
-  padding: 2px 7px;
-  border-radius: 6px;
-  margin-bottom: 6px;
-}
-
-.news-tag.aud { background: rgba(56, 189, 248, 0.15); color: var(--accent); }
-.news-tag.cad { background: rgba(245, 158, 11, 0.15); color: #fbbf24; }
-
-.news-headline {
-  font-size: 0.9rem;
-  font-weight: 600;
-  line-height: 1.35;
-  margin-bottom: 5px;
-}
-
-.news-meta {
-  font-size: 0.75rem;
-  color: var(--muted);
-}
-
 .muted-text {
   color: var(--muted);
   font-size: 0.85rem;
+}
+
+/* TradingView Live Chart Styles */
+.chart-card {
+  padding: 12px;
+}
+
+.chart-badge {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--buy);
+  background: rgba(16, 185, 129, 0.15);
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+
+.tv-chart-wrapper {
+  width: 100%;
+  height: 480px;
+  margin-top: 8px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+
+.tv-container {
+  width: 100%;
+  height: 100%;
+}
+
+/* 4-Tab Navigation Bar */
+.tab-bar-4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.tab-bar-4 .tab-btn {
+  padding: 10px 4px;
+  font-size: 0.78rem;
+}
+
+/* Risk Guard / Drawdown Styles */
+.streak-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.planner-note {
+  background: rgba(56, 189, 248, 0.1);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  color: var(--text);
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  margin-bottom: 14px;
+}
+
+.streak-item {
+  background: var(--bg);
+  padding: 11px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.streak-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.88rem;
+}
+
+.streak-item .losses {
+  font-weight: 700;
+  color: var(--sell);
+}
+
+.streak-item .rem {
+  font-weight: 800;
+  color: var(--text);
+}
+
+.streak-sub {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.streak-item .rec {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* Screenshot Scanner Styles */
+.upload-box {
+  width: 100%;
+  display: block;
+  text-align: center;
+  padding: 16px;
+  border: 1.5px dashed var(--accent);
+  border-radius: 12px;
+  background: rgba(56, 189, 248, 0.08);
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.snap-preview {
+  width: 100%;
+  max-height: 220px;
+  object-fit: contain;
+  margin-top: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+
+/* S/R Suggestion Card */
+.sr-suggestion-box {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: 10px;
+  padding: 12px;
+  margin-bottom: 12px;
+}
+
+.sr-suggestion-box.buy-bias {
+  border-left-color: var(--buy);
+}
+
+.sr-suggestion-box.sell-bias {
+  border-left-color: var(--sell);
+}
+
+.sr-badge {
+  font-weight: 800;
+  font-size: 0.92rem;
+  margin-bottom: 4px;
+}
+
+.sr-reason {
+  font-size: 0.8rem;
+  color: var(--muted);
+  line-height: 1.4;
 }
