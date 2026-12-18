@@ -6,10 +6,11 @@
   --accent: #38bdf8;
   --buy: #10b981;
   --sell: #ef4444;
+  --warn: #f59e0b;
   --border: #334155;
 }
 
-*{
+* {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
@@ -33,7 +34,7 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 16px;
+  margin-bottom: 14px;
   padding: 12px 16px;
   background: var(--card);
   border-radius: 14px;
@@ -47,30 +48,82 @@ body {
   color: var(--accent);
 }
 
-.live-rate {
-  font-size: 0.85rem;
+.stats-line {
+  font-size: 0.72rem;
   color: var(--muted);
+  margin-top: 2px;
+}
+
+.live-rate {
+  font-size: 0.82rem;
+  color: var(--muted);
+  text-align: right;
+}
+
+.tab-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.tab-btn {
+  padding: 11px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.tab-btn.active {
+  background: var(--accent);
+  color: #0f172a;
+  border-color: var(--accent);
 }
 
 .card {
   background: var(--card);
   border-radius: 16px;
   padding: 18px;
-  margin-bottom: 16px;
+  margin-bottom: 14px;
   border: 1px solid var(--border);
 }
 
 h2, h3 {
   font-size: 1rem;
-  margin-bottom: 14px;
   color: var(--text);
+}
+
+h2 {
+  margin-bottom: 12px;
+}
+
+.section-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.mini-btn {
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--accent);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .direction-toggle {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 
 .dir-btn {
@@ -80,6 +133,7 @@ h2, h3 {
   background: var(--bg);
   color: var(--muted);
   font-weight: 700;
+  font-size: 0.88rem;
   cursor: pointer;
 }
 
@@ -107,7 +161,7 @@ h2, h3 {
 
 label {
   display: block;
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   color: var(--muted);
   margin-bottom: 5px;
 }
@@ -140,6 +194,22 @@ input:focus {
   margin-top: 4px;
 }
 
+.status-banner {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--buy);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 0.82rem;
+  color: var(--text);
+  margin-bottom: 12px;
+  line-height: 1.4;
+}
+
+.status-banner.warn {
+  border-left-color: var(--warn);
+}
+
 .result-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -159,18 +229,59 @@ input:focus {
 
 .result-box .label {
   display: block;
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   color: var(--muted);
   margin-bottom: 4px;
 }
 
 .result-box .value {
-  font-size: 1.15rem;
+  display: block;
+  font-size: 1.12rem;
   font-weight: 800;
+}
+
+.sub-val {
+  display: block;
+  font-size: 0.68rem;
+  color: var(--muted);
+  margin-top: 4px;
 }
 
 .tp-text { color: var(--buy); }
 .risk-text { color: var(--sell); }
+
+.outcome-bar {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.outcome-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.outcome-btn {
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  font-weight: 800;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.outcome-btn.win {
+  background: rgba(16, 185, 129, 0.15);
+  border-color: var(--buy);
+  color: var(--buy);
+}
+
+.outcome-btn.loss {
+  background: rgba(239, 68, 68, 0.15);
+  border-color: var(--sell);
+  color: var(--sell);
+}
 
 .error-msg {
   color: var(--sell);
@@ -178,142 +289,12 @@ input:focus {
   margin-top: 10px;
 }
 
-/* Navigation Tabs */
-.tab-bar {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin-bottom: 16px;
-}
-
-.tab-btn {
-  padding: 11px;
-  border-radius: 12px;
-  border: 1px solid var(--border);
-  background: var(--card);
-  color: var(--muted);
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.tab-btn.active {
-  background: var(--accent);
-  color: #0f172a;
-  border-color: var(--accent);
-}
-
-.section-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 12px;
-}
-
-.section-top h2 {
-  margin-bottom: 0;
-}
-
 .muted-text {
   color: var(--muted);
-  font-size: 0.85rem;
-}
-
-/* TradingView Live Chart Styles */
-.chart-card {
-  padding: 12px;
-}
-
-.chart-badge {
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: var(--buy);
-  background: rgba(16, 185, 129, 0.15);
-  padding: 4px 8px;
-  border-radius: 6px;
-}
-
-.tv-chart-wrapper {
-  width: 100%;
-  height: 480px;
-  margin-top: 8px;
-  border-radius: 12px;
-  overflow: hidden;
-  border: 1px solid var(--border);
-}
-
-.tv-container {
-  width: 100%;
-  height: 100%;
-}
-
-/* 4-Tab Navigation Bar */
-.tab-bar-4 {
-  grid-template-columns: repeat(4, 1fr);
-}
-
-.tab-bar-4 .tab-btn {
-  padding: 10px 4px;
-  font-size: 0.78rem;
-}
-
-/* Risk Guard / Drawdown Styles */
-.streak-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.planner-note {
-  background: rgba(56, 189, 248, 0.1);
-  border: 1px solid rgba(56, 189, 248, 0.3);
-  color: var(--text);
-  padding: 10px 12px;
-  border-radius: 10px;
-  font-size: 0.8rem;
+  font-size: 0.84rem;
   line-height: 1.4;
-  margin-bottom: 14px;
 }
 
-.streak-item {
-  background: var(--bg);
-  padding: 11px 12px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.streak-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 0.88rem;
-}
-
-.streak-item .losses {
-  font-weight: 700;
-  color: var(--sell);
-}
-
-.streak-item .rem {
-  font-weight: 800;
-  color: var(--text);
-}
-
-.streak-sub {
-  display: flex;
-  justify-content: space-between;
-  font-size: 0.78rem;
-  color: var(--muted);
-}
-
-.streak-item .rec {
-  color: var(--accent);
-  font-weight: 600;
-}
-
-/* Screenshot Scanner Styles */
 .upload-box {
   width: 100%;
   display: block;
@@ -338,7 +319,6 @@ input:focus {
   background: var(--bg);
 }
 
-/* S/R Suggestion Card */
 .sr-suggestion-box {
   background: var(--bg);
   border: 1px solid var(--border);
@@ -348,13 +328,8 @@ input:focus {
   margin-bottom: 12px;
 }
 
-.sr-suggestion-box.buy-bias {
-  border-left-color: var(--buy);
-}
-
-.sr-suggestion-box.sell-bias {
-  border-left-color: var(--sell);
-}
+.sr-suggestion-box.buy-bias { border-left-color: var(--buy); }
+.sr-suggestion-box.sell-bias { border-left-color: var(--sell); }
 
 .sr-badge {
   font-weight: 800;

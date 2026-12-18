@@ -3,175 +3,180 @@ let snapDirection = "BUY";
 let manualDirectionOverride = false;
 let usdToCadRate = 1.38;
 let audToCadRate = null;
-let chartLoaded = false;
+
+let lastRiskMoney = 0;
+let lastRewardMoney = 0;
+let lastLotSize = 0;
+
+let wins = parseInt(localStorage.getItem("audcad_wins") || "0", 10);
+let losses = parseInt(localStorage.getItem("audcad_losses") || "0", 10);
 
 const buyBtn = document.getElementById("buyBtn");
 const sellBtn = document.getElementById("sellBtn");
 const snapBuyBtn = document.getElementById("snapBuyBtn");
 const snapSellBtn = document.getElementById("snapSellBtn");
 const calcBtn = document.getElementById("calcBtn");
+const copyLotBtn = document.getElementById("copyLotBtn");
+const markWinBtn = document.getElementById("markWinBtn");
+const markLossBtn = document.getElementById("markLossBtn");
+
 const liveRateDisplay = document.getElementById("liveRateDisplay");
+const tradeStatsOut = document.getElementById("tradeStatsOut");
 const balanceInput = document.getElementById("balance");
 const riskInput = document.getElementById("riskPercent");
 const entryInput = document.getElementById("entryPrice");
-const slInput = document.getElementById("stopLoss");
-const maxDailyInput = document.getElementById("maxDailyPct");
-const maxWeeklyInput = document.getElementById("maxWeeklyPct");
+const tpInput = document.getElementById("takeProfitInput");
 
-// Load saved settings automatically
+// Load saved balance & risk
 if (localStorage.getItem("audcad_balance")) balanceInput.value = localStorage.getItem("audcad_balance");
 if (localStorage.getItem("audcad_risk")) riskInput.value = localStorage.getItem("audcad_risk");
-if (localStorage.getItem("audcad_maxDaily")) maxDailyInput.value = localStorage.getItem("audcad_maxDaily");
-if (localStorage.getItem("audcad_maxWeekly")) maxWeeklyInput.value = localStorage.getItem("audcad_maxWeekly");
 
-function saveAndRefreshRisk() {
+function updateStatsUI() {
+  tradeStatsOut.textContent = `Record: ${wins}W - ${losses}L`;
+}
+
+function saveBalanceAndRisk() {
   localStorage.setItem("audcad_balance", balanceInput.value);
   localStorage.setItem("audcad_risk", riskInput.value);
-  localStorage.setItem("audcad_maxDaily", maxDailyInput.value);
-  localStorage.setItem("audcad_maxWeekly", maxWeeklyInput.value);
-  updateDrawdownTracker();
 }
 
-[balanceInput, riskInput, maxDailyInput, maxWeeklyInput].forEach((el) => {
-  el.addEventListener("input", saveAndRefreshRisk);
-});
-
-// Lazy-load TradingView AUD/CAD Chart only when tab is opened
-function loadTradingViewChart() {
-  if (chartLoaded || typeof TradingView === "undefined") return;
-  chartLoaded = true;
-  new TradingView.widget({
-    autosize: true,
-    symbol: "FX:AUDCAD",
-    interval: "60",
-    timezone: "Etc/UTC",
-    theme: "dark",
-    style: "1",
-    locale: "en",
-    enable_publishing: false,
-    hide_top_toolbar: false,
-    save_image: false,
-    container_id: "tradingview_audcad"
-  });
-}
+balanceInput.addEventListener("input", saveBalanceAndRisk);
+riskInput.addEventListener("input", saveBalanceAndRisk);
 
 // Tab Switching
 document.querySelectorAll(".tab-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
     document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
     document.querySelectorAll(".tab-content").forEach((c) => (c.style.display = "none"));
-
     btn.classList.add("active");
     document.getElementById(btn.dataset.tab).style.display = "block";
-
-    if (btn.dataset.tab === "chartTab") loadTradingViewChart();
-    if (btn.dataset.tab === "riskTab") updateDrawdownTracker();
   });
 });
 
-// Fetch Live AUD/CAD and USD/CAD Rates
+// Fetch Live AUD/CAD & USD/CAD Rates
 async function fetchLiveRates() {
   try {
     const res = await fetch("https://api.frankfurter.dev/v1/latest?base=USD&symbols=AUD,CAD");
     const data = await res.json();
     usdToCadRate = data.rates.CAD;
     audToCadRate = data.rates.CAD / data.rates.AUD;
-
-    liveRateDisplay.textContent = `Live: ${audToCadRate.toFixed(5)} | USD/CAD: ${usdToCadRate.toFixed(4)}`;
-    if (!entryInput.value) {
-      entryInput.value = audToCadRate.toFixed(5);
-    }
-  } catch (err) {
-    liveRateDisplay.textContent = "Offline rate (USD/CAD ~1.38)";
-  }
-}
-
-function applyDirectionButtons(dir) {
-  if (dir === "BUY") {
-    snapBuyBtn.classList.add("active");
-    snapSellBtn.classList.remove("active");
-  } else {
-    snapSellBtn.classList.add("active");
-    snapBuyBtn.classList.remove("active");
+    liveRateDisplay.textContent = `Live: ${audToCadRate.toFixed(5)}\nUSD/CAD: ${usdToCadRate.toFixed(4)}`;
+    if (!entryInput.value) entryInput.value = audToCadRate.toFixed(5);
+  } catch {
+    liveRateDisplay.textContent = "Offline (~1.38)";
   }
 }
 
 function setMainDirection(dir) {
   direction = dir;
-  if (dir === "BUY") {
-    buyBtn.classList.add("active");
-    sellBtn.classList.remove("active");
-  } else {
-    sellBtn.classList.add("active");
-    buyBtn.classList.remove("active");
-  }
+  buyBtn.classList.toggle("active", dir === "BUY");
+  sellBtn.classList.toggle("active", dir === "SELL");
 }
 
 buyBtn.addEventListener("click", () => setMainDirection("BUY"));
 sellBtn.addEventListener("click", () => setMainDirection("SELL"));
 
-snapBuyBtn.addEventListener("click", () => {
-  snapDirection = "BUY";
-  manualDirectionOverride = true;
-  applyDirectionButtons("BUY");
-  recomputeSrAnd12Setup();
-});
-
-snapSellBtn.addEventListener("click", () => {
-  snapDirection = "SELL";
-  manualDirectionOverride = true;
-  applyDirectionButtons("SELL");
-  recomputeSrAnd12Setup();
-});
-
-// 1:2 Risk & Lot Size Calculator
-function runMainCalculation() {
+// 1:2 Calculator (Entry + Take Profit -> Exact Stop Loss & Lot Size)
+function runCalculation() {
   const balance = parseFloat(balanceInput.value);
   const riskPercent = parseFloat(riskInput.value);
   const entry = parseFloat(entryInput.value);
-  const sl = parseFloat(slInput.value);
+  const tp = parseFloat(tpInput.value);
 
   const resultsCard = document.getElementById("resultsCard");
   const errorMsg = document.getElementById("errorMsg");
+  const realismBanner = document.getElementById("realismBanner");
+
   resultsCard.style.display = "block";
   errorMsg.textContent = "";
 
-  if (!balance || !riskPercent || !entry || !sl || entry === sl) {
-    errorMsg.textContent = "Please enter valid Balance, Risk %, Entry, and Stop Loss prices.";
+  if (!balance || balance <= 0 || !riskPercent || riskPercent <= 0 || !entry || !tp || entry === tp) {
+    errorMsg.textContent = "Enter valid Balance, Risk %, Entry Price, and Take Profit Price.";
     return;
   }
 
-  if (direction === "BUY" && sl >= entry) {
-    errorMsg.textContent = "For a BUY trade, Stop Loss must be below Entry Price.";
+  if (direction === "BUY" && tp <= entry) {
+    errorMsg.textContent = "For a BUY trade, Take Profit must be above Entry Price.";
     return;
   }
-  if (direction === "SELL" && sl <= entry) {
-    errorMsg.textContent = "For a SELL trade, Stop Loss must be above Entry Price.";
+  if (direction === "SELL" && tp >= entry) {
+    errorMsg.textContent = "For a SELL trade, Take Profit must be below Entry Price.";
     return;
   }
 
-  const priceDiff = Math.abs(entry - sl);
-  const slPips = priceDiff / 0.0001;
-  const tpPips = slPips * 2;
-  const tpPrice = direction === "BUY" ? entry + priceDiff * 2 : entry - priceDiff * 2;
+  const tpDist = Math.abs(tp - entry);
+  const tpPips = tpDist / 0.0001;
+  const slPips = tpPips / 2; // Locked 1:2 ratio
+  const slDist = slPips * 0.0001;
+  const slPrice = direction === "BUY" ? entry - slDist : entry + slDist;
 
-  const riskMoney = balance * (riskPercent / 100);
-  const rewardMoney = riskMoney * 2;
+  lastRiskMoney = balance * (riskPercent / 100);
+  lastRewardMoney = lastRiskMoney * 2;
 
   const pipValueUsdPerStandardLot = 10 / usdToCadRate;
-  const lotSize = riskMoney / (slPips * pipValueUsdPerStandardLot);
+  lastLotSize = lastRiskMoney / (slPips * pipValueUsdPerStandardLot);
 
-  document.getElementById("lotSizeOut").textContent = `${lotSize.toFixed(2)} lots`;
-  document.getElementById("tpPriceOut").textContent = tpPrice.toFixed(5);
+  const stdLots = Math.floor(lastLotSize);
+  const miniLots = Math.floor((lastLotSize - stdLots) * 10);
+  const microLots = Math.round(((lastLotSize - stdLots) * 10 - miniLots) * 10);
+
+  // Structure & Realism Guardrails
+  realismBanner.className = "status-banner";
+  if (slPips < 5) {
+    realismBanner.classList.add("warn");
+    realismBanner.textContent = `Very tight Stop Loss (${slPips.toFixed(1)} pips): Price noise can stop this out early.`;
+  } else if (slPips > 100) {
+    realismBanner.classList.add("warn");
+    realismBanner.textContent = `Wide Stop Loss (${slPips.toFixed(1)} pips): Target is ${tpPips.toFixed(1)} pips away — expect a multi-day hold.`;
+  } else {
+    realismBanner.textContent = `Balanced 1:2 setup: ${slPips.toFixed(1)} pip Stop Loss protecting a ${tpPips.toFixed(1)} pip Take Profit.`;
+  }
+
+  document.getElementById("lotSizeOut").textContent = `${lastLotSize.toFixed(2)} lots`;
+  document.getElementById("lotBreakdownOut").textContent = `${stdLots} std · ${miniLots} mini · ${microLots} micro`;
+  document.getElementById("slPriceOut").textContent = slPrice.toFixed(5);
   document.getElementById("slPipsOut").textContent = `${slPips.toFixed(1)} pips`;
   document.getElementById("tpPipsOut").textContent = `${tpPips.toFixed(1)} pips`;
-  document.getElementById("riskMoneyOut").textContent = `$${riskMoney.toFixed(2)}`;
-  document.getElementById("rewardMoneyOut").textContent = `+$${rewardMoney.toFixed(2)}`;
+  document.getElementById("riskMoneyOut").textContent = `-$${lastRiskMoney.toFixed(2)}`;
+  document.getElementById("rewardMoneyOut").textContent = `+$${lastRewardMoney.toFixed(2)}`;
 }
 
-calcBtn.addEventListener("click", runMainCalculation);
+calcBtn.addEventListener("click", runCalculation);
 
-// Screenshot S/R + 1:2 Auto-Setup
+// Copy Lot Size
+copyLotBtn.addEventListener("click", () => {
+  if (!lastLotSize) return;
+  navigator.clipboard?.writeText(lastLotSize.toFixed(2));
+  copyLotBtn.textContent = "Copied!";
+  setTimeout(() => (copyLotBtn.textContent = "Copy Lots"), 1500);
+});
+
+// Auto-update Account Balance on Win / Loss
+markWinBtn.addEventListener("click", () => {
+  const currentBalance = parseFloat(balanceInput.value) || 0;
+  if (!lastRewardMoney) return;
+  const nextBalance = currentBalance + lastRewardMoney;
+  balanceInput.value = nextBalance.toFixed(2);
+  wins += 1;
+  localStorage.setItem("audcad_wins", wins);
+  saveBalanceAndRisk();
+  updateStatsUI();
+  runCalculation();
+});
+
+markLossBtn.addEventListener("click", () => {
+  const currentBalance = parseFloat(balanceInput.value) || 0;
+  if (!lastRiskMoney) return;
+  const nextBalance = Math.max(0, currentBalance - lastRiskMoney);
+  balanceInput.value = nextBalance.toFixed(2);
+  losses += 1;
+  localStorage.setItem("audcad_losses", losses);
+  saveBalanceAndRisk();
+  updateStatsUI();
+  runCalculation();
+});
+
+// Smart Snap Setup (Structure Intelligence: S/R Position -> BUY or SELL + 1:2)
 const chooseSnapBtn = document.getElementById("chooseSnapBtn");
 const screenshotInput = document.getElementById("screenshotInput");
 const snapPreview = document.getElementById("snapPreview");
@@ -180,65 +185,83 @@ const snapExtractedBox = document.getElementById("snapExtractedBox");
 const snapCurrentPrice = document.getElementById("snapCurrentPrice");
 const snapResistance = document.getElementById("snapResistance");
 const snapSupport = document.getElementById("snapSupport");
-const snapSlPrice = document.getElementById("snapSlPrice");
 const snapTpPrice = document.getElementById("snapTpPrice");
-const snapBufferPips = document.getElementById("snapBufferPips");
+const snapSlPrice = document.getElementById("snapSlPrice");
 const srSuggestionBox = document.getElementById("srSuggestionBox");
 const srSuggestionTitle = document.getElementById("srSuggestionTitle");
 const srSuggestionReason = document.getElementById("srSuggestionReason");
 
-if (chooseSnapBtn && screenshotInput) {
-  chooseSnapBtn.addEventListener("click", () => screenshotInput.click());
+chooseSnapBtn.addEventListener("click", () => screenshotInput.click());
+
+function applySnapDirectionButtons(dir) {
+  snapBuyBtn.classList.toggle("active", dir === "BUY");
+  snapSellBtn.classList.toggle("active", dir === "SELL");
 }
 
-function recomputeSrAnd12Setup() {
-  const entry = parseFloat(snapCurrentPrice.value);
-  let resLevel = parseFloat(snapResistance.value);
-  let supLevel = parseFloat(snapSupport.value);
-  const buffer = (parseFloat(snapBufferPips.value) || 5) * 0.0001;
+snapBuyBtn.addEventListener("click", () => {
+  snapDirection = "BUY";
+  manualDirectionOverride = true;
+  applySnapDirectionButtons("BUY");
+  recomputeStructureSetup();
+});
 
+snapSellBtn.addEventListener("click", () => {
+  snapDirection = "SELL";
+  manualDirectionOverride = true;
+  applySnapDirectionButtons("SELL");
+  recomputeStructureSetup();
+});
+
+function recomputeStructureSetup() {
+  const entry = parseFloat(snapCurrentPrice.value);
+  let res = parseFloat(snapResistance.value);
+  let sup = parseFloat(snapSupport.value);
   if (!entry) return;
 
-  if (!resLevel || resLevel <= entry) resLevel = entry + 0.0030;
-  if (!supLevel || supLevel >= entry) supLevel = entry - 0.0030;
+  if (!res || res <= entry) res = entry + 0.0030;
+  if (!sup || sup >= entry) sup = entry - 0.0030;
 
-  const distToResistance = resLevel - entry;
-  const distToSupport = entry - supLevel;
+  const totalRange = res - sup;
+  const distToRes = res - entry;
+  const distToSup = entry - sup;
+  const rangePosPct = totalRange > 0 ? (distToSup / totalRange) * 100 : 50;
 
+  // Structure Intelligence: BUY in lower half (near Support), SELL in upper half (near Resistance)
   if (!manualDirectionOverride) {
-    snapDirection = distToResistance >= distToSupport ? "BUY" : "SELL";
-    applyDirectionButtons(snapDirection);
+    snapDirection = rangePosPct <= 50 ? "BUY" : "SELL";
+    applySnapDirectionButtons(snapDirection);
   }
 
-  let sl, tp;
+  let tp, sl;
   if (snapDirection === "BUY") {
-    sl = supLevel - buffer;
-    const riskDist = Math.max(entry - sl, 0.0005);
-    tp = entry + riskDist * 2;
+    const tpDist = Math.max(distToRes * 0.85, 0.0012);
+    const slDist = tpDist / 2;
+    tp = entry + tpDist;
+    sl = entry - slDist;
     srSuggestionBox.className = "sr-suggestion-box buy-bias";
-    srSuggestionTitle.textContent = "Suggested Move: BUY (Long)";
-    srSuggestionReason.textContent = `Support at ${supLevel.toFixed(5)} & Resistance at ${resLevel.toFixed(5)}. SL set ${buffer / 0.0001} pips below Support with 1:2 TP at ${tp.toFixed(5)}.`;
+    srSuggestionTitle.textContent = "Structure Call: BUY (Long)";
+    srSuggestionReason.textContent = `Price sits at ${rangePosPct.toFixed(0)}% of the range (closer to Support ${sup.toFixed(5)}). TP set at ${tp.toFixed(5)} ahead of Resistance (${res.toFixed(5)}); 1:2 SL at ${sl.toFixed(5)}.`;
   } else {
-    sl = resLevel + buffer;
-    const riskDist = Math.max(sl - entry, 0.0005);
-    tp = entry - riskDist * 2;
+    const tpDist = Math.max(distToSup * 0.85, 0.0012);
+    const slDist = tpDist / 2;
+    tp = entry - tpDist;
+    sl = entry + slDist;
     srSuggestionBox.className = "sr-suggestion-box sell-bias";
-    srSuggestionTitle.textContent = "Suggested Move: SELL (Short)";
-    srSuggestionReason.textContent = `Resistance at ${resLevel.toFixed(5)} & Support at ${supLevel.toFixed(5)}. SL set ${buffer / 0.0001} pips above Resistance with 1:2 TP at ${tp.toFixed(5)}.`;
+    srSuggestionTitle.textContent = "Structure Call: SELL (Short)";
+    srSuggestionReason.textContent = `Price sits at ${rangePosPct.toFixed(0)}% of the range (closer to Resistance ${res.toFixed(5)}). TP set at ${tp.toFixed(5)} ahead of Support (${sup.toFixed(5)}); 1:2 SL at ${sl.toFixed(5)}.`;
   }
 
-  snapSlPrice.value = sl.toFixed(5);
   snapTpPrice.value = tp.toFixed(5);
+  snapSlPrice.value = sl.toFixed(5);
 }
 
-[snapCurrentPrice, snapResistance, snapSupport, snapBufferPips].forEach((el) => {
-  el.addEventListener("input", recomputeSrAnd12Setup);
+[snapCurrentPrice, snapResistance, snapSupport].forEach((el) => {
+  el.addEventListener("input", recomputeStructureSetup);
 });
 
 screenshotInput.addEventListener("change", async (e) => {
   const file = e.target.files[0];
   if (!file) return;
-
   manualDirectionOverride = false;
 
   const reader = new FileReader();
@@ -248,118 +271,53 @@ screenshotInput.addEventListener("change", async (e) => {
   };
   reader.readAsDataURL(file);
 
-  const fallbackPrice = audToCadRate ? audToCadRate : 0.9384;
-
-  if (typeof Tesseract === "undefined") {
-    ocrStatus.textContent = "OCR offline. Set your Current Price, Resistance, and Support below.";
-    snapCurrentPrice.value = fallbackPrice.toFixed(5);
-    snapResistance.value = (fallbackPrice + 0.0030).toFixed(5);
-    snapSupport.value = (fallbackPrice - 0.0030).toFixed(5);
-    recomputeSrAnd12Setup();
-    snapExtractedBox.style.display = "block";
-    return;
-  }
-
-  ocrStatus.textContent = "Scanning screenshot for price levels, Support & Resistance...";
+  const fallback = audToCadRate || 0.9384;
+  ocrStatus.textContent = "Reading chart price structure...";
   snapExtractedBox.style.display = "none";
 
   try {
     const { data } = await Tesseract.recognize(file, "eng");
     const matches = data.text.match(/\b\d\.\d{4,5}\b/g) || [];
-    const nums = [...new Set(matches.map((n) => parseFloat(n)).filter((n) => !Number.isNaN(n)))].sort((a, b) => a - b);
+    const nums = [...new Set(matches.map(Number).filter((n) => !Number.isNaN(n) && n > 0.5 && n < 1.5))].sort((a, b) => a - b);
 
     if (nums.length >= 2) {
-      const low = nums[0];
-      const high = nums[nums.length - 1];
-      const mid = nums.length >= 3 ? nums[Math.floor(nums.length / 2)] : (audToCadRate || (low + high) / 2);
-
-      snapSupport.value = low.toFixed(5);
-      snapResistance.value = high.toFixed(5);
-      snapCurrentPrice.value = Number(mid).toFixed(5);
-      ocrStatus.textContent = `Detected ${nums.length} price levels. Mapped Support & Resistance automatically.`;
-    } else if (nums.length === 1) {
-      snapCurrentPrice.value = nums[0].toFixed(5);
-      snapResistance.value = (nums[0] + 0.0030).toFixed(5);
-      snapSupport.value = (nums[0] - 0.0030).toFixed(5);
-      ocrStatus.textContent = "Detected 1 price level. Check or adjust Support & Resistance below.";
+      snapSupport.value = nums[0].toFixed(5);
+      snapResistance.value = nums[nums.length - 1].toFixed(5);
+      snapCurrentPrice.value = (audToCadRate || nums[Math.floor(nums.length / 2)]).toFixed(5);
+      ocrStatus.textContent = `Found ${nums.length} structure levels. Mapped Support & Resistance.`;
     } else {
-      snapCurrentPrice.value = fallbackPrice.toFixed(5);
-      snapResistance.value = (fallbackPrice + 0.0030).toFixed(5);
-      snapSupport.value = (fallbackPrice - 0.0030).toFixed(5);
-      ocrStatus.textContent = "Could not read clear decimals. Type or adjust prices below.";
+      snapCurrentPrice.value = fallback.toFixed(5);
+      snapResistance.value = (fallback + 0.0030).toFixed(5);
+      snapSupport.value = (fallback - 0.0020).toFixed(5);
+      ocrStatus.textContent = "Loaded default structure around live price. Adjust if needed.";
     }
-
-    recomputeSrAnd12Setup();
-    snapExtractedBox.style.display = "block";
-  } catch (err) {
-    snapCurrentPrice.value = fallbackPrice.toFixed(5);
-    snapResistance.value = (fallbackPrice + 0.0030).toFixed(5);
-    snapSupport.value = (fallbackPrice - 0.0030).toFixed(5);
-    recomputeSrAnd12Setup();
-    ocrStatus.textContent = "Scan failed. Adjust prices manually below.";
-    snapExtractedBox.style.display = "block";
+  } catch {
+    snapCurrentPrice.value = fallback.toFixed(5);
+    snapResistance.value = (fallback + 0.0030).toFixed(5);
+    snapSupport.value = (fallback - 0.0020).toFixed(5);
+    ocrStatus.textContent = "Could not scan image automatically. Adjust levels below.";
   }
+
+  recomputeStructureSetup();
+  snapExtractedBox.style.display = "block";
 });
 
 document.getElementById("applySnapBtn").addEventListener("click", () => {
-  const price = parseFloat(snapCurrentPrice.value);
-  const sl = parseFloat(snapSlPrice.value);
-  if (!price || !sl) return;
+  const entry = parseFloat(snapCurrentPrice.value);
+  const tp = parseFloat(snapTpPrice.value);
+  if (!entry || !tp) return;
 
   setMainDirection(snapDirection);
-  entryInput.value = price.toFixed(5);
-  slInput.value = sl.toFixed(5);
+  entryInput.value = entry.toFixed(5);
+  tpInput.value = tp.toFixed(5);
 
   document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
   document.querySelectorAll(".tab-content").forEach((c) => (c.style.display = "none"));
   document.querySelector('.tab-btn[data-tab="calcTab"]').classList.add("active");
   document.getElementById("calcTab").style.display = "block";
 
-  runMainCalculation();
+  runCalculation();
 });
 
-// Drawdown & Risk-of-Ruin Tracker
-function updateDrawdownTracker() {
-  const balance = parseFloat(balanceInput.value) || 0;
-  const riskPct = parseFloat(riskInput.value) || 1;
-  const dailyPct = parseFloat(maxDailyInput.value) || 3;
-  const weeklyPct = parseFloat(maxWeeklyInput.value) || 6;
-
-  document.getElementById("plannerSummary").textContent =
-    `Rule preview only (no trades placed). Based on $${balance.toLocaleString()} balance and ${riskPct}% risk per trade.`;
-
-  const dailyUsd = balance * (dailyPct / 100);
-  const weeklyUsd = balance * (weeklyPct / 100);
-  const dailyTrades = riskPct > 0 ? Math.floor(dailyPct / riskPct) : 0;
-  const weeklyTrades = riskPct > 0 ? Math.floor(weeklyPct / riskPct) : 0;
-
-  document.getElementById("dailyLossUsd").textContent = `$${dailyUsd.toFixed(2)} cap`;
-  document.getElementById("dailyLossCount").textContent = `${dailyTrades} trade${dailyTrades === 1 ? "" : "s"}`;
-  document.getElementById("weeklyLossUsd").textContent = `$${weeklyUsd.toFixed(2)} cap`;
-  document.getElementById("weeklyLossCount").textContent = `${weeklyTrades} trade${weeklyTrades === 1 ? "" : "s"}`;
-
-  const streaks = [1, 3, 5, 10];
-  const streakContainer = document.getElementById("streakTable");
-  streakContainer.innerHTML = streaks
-    .map((n) => {
-      const remaining = balance * Math.pow(1 - riskPct / 100, n);
-      const drawdownPct = balance > 0 ? ((balance - remaining) / balance) * 100 : 0;
-      const recoveryPct = remaining > 0 ? ((balance - remaining) / remaining) * 100 : 0;
-      return `
-        <div class="streak-item">
-          <div class="streak-top">
-            <span class="losses">If ${n} losing trade${n === 1 ? "" : "s"} in a row</span>
-            <span class="rem">Balance left: $${remaining.toFixed(2)}</span>
-          </div>
-          <div class="streak-sub">
-            <span>Drop: -${drawdownPct.toFixed(1)}%</span>
-            <span class="rec">Need +${recoveryPct.toFixed(1)}% gain to recover</span>
-          </div>
-        </div>
-      `;
-    })
-    .join("");
-}
-
+updateStatsUI();
 fetchLiveRates();
-updateDrawdownTracker();

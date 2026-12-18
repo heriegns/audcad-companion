@@ -17,19 +17,20 @@
 <body>
   <div class="app-container">
     <header class="app-header">
-      <div class="pair-badge">AUD / CAD</div>
+      <div>
+        <div class="pair-badge">AUD / CAD</div>
+        <div class="stats-line" id="tradeStatsOut">Record: 0W - 0L</div>
+      </div>
       <div class="live-rate" id="liveRateDisplay">Loading live rate...</div>
     </header>
 
-    <!-- Navigation Tabs -->
-    <nav class="tab-bar tab-bar-4">
+    <!-- Only 2 Tabs: 1:2 Calc & Snap Setup -->
+    <nav class="tab-bar">
       <button type="button" class="tab-btn active" data-tab="calcTab">1:2 Calc</button>
       <button type="button" class="tab-btn" data-tab="snapTab">Snap Setup</button>
-      <button type="button" class="tab-btn" data-tab="chartTab">Live Chart</button>
-      <button type="button" class="tab-btn" data-tab="riskTab">Risk Guard</button>
     </nav>
 
-    <!-- TAB 1: CALCULATOR -->
+    <!-- TAB 1: 1:2 CALCULATOR -->
     <main id="calcTab" class="tab-content active">
       <section class="card">
         <h2>1:2 Risk & Lot Calculator</h2>
@@ -39,14 +40,15 @@
           <button type="button" id="sellBtn" class="dir-btn sell">SELL (Short)</button>
         </div>
 
-        <div class="input-group">
-          <label for="balance">Account Balance (USD)</label>
-          <input type="number" id="balance" value="1000" step="any" inputmode="decimal" />
-        </div>
-
-        <div class="input-group">
-          <label for="riskPercent">Risk Per Trade (%)</label>
-          <input type="number" id="riskPercent" value="1" step="0.1" inputmode="decimal" />
+        <div class="input-row">
+          <div class="input-group">
+            <label for="balance">Account Balance (USD)</label>
+            <input type="number" id="balance" value="1000" step="any" inputmode="decimal" />
+          </div>
+          <div class="input-group">
+            <label for="riskPercent">Risk Per Trade (%)</label>
+            <input type="number" id="riskPercent" value="1" step="0.1" inputmode="decimal" />
+          </div>
         </div>
 
         <div class="input-row">
@@ -55,8 +57,8 @@
             <input type="number" id="entryPrice" placeholder="0.93840" step="0.00001" inputmode="decimal" />
           </div>
           <div class="input-group">
-            <label for="stopLoss">Stop Loss Price</label>
-            <input type="number" id="stopLoss" placeholder="0.93540" step="0.00001" inputmode="decimal" />
+            <label for="takeProfitInput">Take Profit Price</label>
+            <input type="number" id="takeProfitInput" placeholder="0.94240" step="0.00001" inputmode="decimal" />
           </div>
         </div>
 
@@ -64,54 +66,65 @@
       </section>
 
       <section class="card results-card" id="resultsCard" style="display: none;">
-        <h3>Trade Execution Plan (1:2 RR)</h3>
+        <div class="section-top">
+          <h3>Trade Plan (1:2 Ratio)</h3>
+          <button type="button" id="copyLotBtn" class="mini-btn">Copy Lots</button>
+        </div>
+
+        <div class="status-banner" id="realismBanner"></div>
+
         <div class="result-grid">
           <div class="result-box highlight">
             <span class="label">Recommended Lot Size</span>
             <span class="value" id="lotSizeOut">0.00</span>
+            <span class="sub-val" id="lotBreakdownOut">0 std | 0 mini | 0 micro</span>
           </div>
           <div class="result-box">
-            <span class="label">1:2 Take Profit Price</span>
-            <span class="value tp-text" id="tpPriceOut">0.00000</span>
+            <span class="label">1:2 Stop Loss Price</span>
+            <span class="value risk-text" id="slPriceOut">0.00000</span>
           </div>
           <div class="result-box">
             <span class="label">Stop Loss Distance</span>
             <span class="value" id="slPipsOut">0 pips</span>
           </div>
           <div class="result-box">
-            <span class="label">1:2 Target Distance</span>
+            <span class="label">Target Distance (2×)</span>
             <span class="value tp-text" id="tpPipsOut">0 pips</span>
           </div>
           <div class="result-box">
             <span class="label">Max Risk ($)</span>
-            <span class="value risk-text" id="riskMoneyOut">$0.00</span>
+            <span class="value risk-text" id="riskMoneyOut">-$0.00</span>
           </div>
           <div class="result-box">
             <span class="label">1:2 Target Profit ($)</span>
-            <span class="value tp-text" id="rewardMoneyOut">$0.00</span>
+            <span class="value tp-text" id="rewardMoneyOut">+$0.00</span>
           </div>
         </div>
+
+        <div class="outcome-bar">
+          <p class="muted-text" style="margin-bottom: 8px;">Update your account balance after this trade closes:</p>
+          <div class="outcome-buttons">
+            <button type="button" id="markWinBtn" class="outcome-btn win">Won (+2R)</button>
+            <button type="button" id="markLossBtn" class="outcome-btn loss">Lost (-1R)</button>
+          </div>
+        </div>
+
         <p class="error-msg" id="errorMsg"></p>
       </section>
     </main>
 
-    <!-- TAB 2: SCREENSHOT S/R + 1:2 AUTO-SETUP -->
+    <!-- TAB 2: SMART SNAP SETUP -->
     <main id="snapTab" class="tab-content" style="display: none;">
       <section class="card">
-        <h2>Screenshot S/R & 1:2 Setup</h2>
+        <h2>Snap Setup (Structure Engine)</h2>
         <p class="muted-text" style="margin-bottom: 12px;">
-          Upload a chart screenshot to detect price levels, map Support & Resistance, get a BUY/SELL suggestion, and set a 1:2 SL & TP.
+          Upload a chart screenshot to detect Support & Resistance, evaluate market structure, suggest BUY or SELL, and generate a clean 1:2 setup.
         </p>
 
-        <div class="input-group">
-          <label for="snapBufferPips">S/R Stop Buffer (Pips)</label>
-          <input type="number" id="snapBufferPips" value="5" step="1" inputmode="decimal" />
-        </div>
-
-        <label class="upload-box" for="screenshotInput">
-          <span>Tap to Choose Screenshot Image</span>
-          <input type="file" id="screenshotInput" accept="image/*" hidden />
-        </label>
+        <button type="button" id="chooseSnapBtn" class="upload-box">
+          Tap to Choose Screenshot Image
+        </button>
+        <input type="file" id="screenshotInput" accept="image/*" style="display: none;" />
 
         <img id="snapPreview" class="snap-preview" alt="Screenshot preview" style="display: none;" />
         <p class="muted-text" id="ocrStatus" style="margin-top: 10px;"></p>
@@ -145,12 +158,12 @@
 
           <div class="input-row">
             <div class="input-group">
-              <label for="snapSlPrice">S/R Stop Loss</label>
-              <input type="number" id="snapSlPrice" step="0.00001" inputmode="decimal" />
+              <label for="snapTpPrice">Target Take Profit</label>
+              <input type="number" id="snapTpPrice" step="0.00001" inputmode="decimal" />
             </div>
             <div class="input-group">
-              <label for="snapTpPrice">1:2 Take Profit</label>
-              <input type="number" id="snapTpPrice" step="0.00001" inputmode="decimal" />
+              <label for="snapSlPrice">1:2 Stop Loss</label>
+              <input type="number" id="snapSlPrice" step="0.00001" inputmode="decimal" />
             </div>
           </div>
 
@@ -158,71 +171,9 @@
         </div>
       </section>
     </main>
-
-    <!-- TAB 3: LIVE TRADINGVIEW AUD/CAD CHART -->
-    <main id="chartTab" class="tab-content" style="display: none;">
-      <section class="card chart-card">
-        <div class="section-top">
-          <h2>Live AUD/CAD Chart</h2>
-          <span class="chart-badge">Real-Time</span>
-        </div>
-        <div class="tv-chart-wrapper">
-          <div id="tradingview_audcad" class="tv-container"></div>
-        </div>
-      </section>
-    </main>
-
-    <!-- TAB 4: DRAWDOWN & RISK-OF-RUIN TRACKER -->
-    <main id="riskTab" class="tab-content" style="display: none;">
-      <section class="card">
-        <h2>Personal Loss Rules (Planner)</h2>
-        <div class="planner-note" id="plannerSummary">
-          Rule preview only (no trades placed). Based on $1,000 balance and 1% risk per trade.
-        </div>
-
-        <div class="input-row">
-          <div class="input-group">
-            <label for="maxDailyPct">Daily Stop Rule (%)</label>
-            <input type="number" id="maxDailyPct" value="3" step="0.5" inputmode="decimal" />
-          </div>
-          <div class="input-group">
-            <label for="maxWeeklyPct">Weekly Stop Rule (%)</label>
-            <input type="number" id="maxWeeklyPct" value="6" step="0.5" inputmode="decimal" />
-          </div>
-        </div>
-
-        <div class="result-grid">
-          <div class="result-box">
-            <span class="label">Max Daily Loss Cap</span>
-            <span class="value risk-text" id="dailyLossUsd">$0.00</span>
-          </div>
-          <div class="result-box">
-            <span class="label">Losing Trades = Daily Cap</span>
-            <span class="value" id="dailyLossCount">0 trades</span>
-          </div>
-          <div class="result-box">
-            <span class="label">Max Weekly Loss Cap</span>
-            <span class="value risk-text" id="weeklyLossUsd">$0.00</span>
-          </div>
-          <div class="result-box">
-            <span class="label">Losing Trades = Weekly Cap</span>
-            <span class="value" id="weeklyLossCount">0 trades</span>
-          </div>
-        </div>
-      </section>
-
-      <section class="card">
-        <h3>What-If Losing Streak Simulator</h3>
-        <p class="muted-text" style="margin-bottom: 10px;">
-          Shows what your balance would be if you lost several trades in a row, and how much % gain you need to get back to your starting balance.
-        </p>
-        <div id="streakTable" class="streak-list"></div>
-      </section>
-    </main>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <script src="https://s3.tradingview.com/tv.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
